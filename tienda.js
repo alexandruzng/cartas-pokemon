@@ -1,6 +1,6 @@
 /* TIENDA INICIO — escenario de la mesa: tienda de cartas al fondo, tablero visto de frente
    con una ligera inclinación, y los objetos en espera apoyados encima.
-   Todo el decorado es original y se dibuja aquí (SVG + CSS): sin personajes, logotipos ni objetos de la marca.
+   La mesa y el tapete son CSS; la pared es img/tienda.webp, con fotos reales de cajas y sobres.
    API (window.Tienda):
      Tienda.goods(lista)  pinta los objetos en espera: [{uid,kind,name,src,raw,n}]  (n = cuántos iguales hay)
      Tienda.layout()      recoloca mesa y objetos según lo que haya en #scene (se llama solo)
@@ -10,37 +10,9 @@ if(window.Tienda)return;
 const st=document.getElementById('stage'),sc=document.getElementById('scene');
 if(!st||!sc)return;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-/* ---------- Dibujo de la tienda ---------- */
-let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,pick=a=>a[Math.floor(rnd()*a.length)];
-const PAL=[['#e4573d','#f7b24a'],['#2f7fc1','#9fd8ee'],['#3b9b6d','#d7e58a'],['#7a4fb0','#f0a6c8'],['#d9a02e','#fff0b8'],['#1f8f98','#f4d06a'],['#c2456b','#ffd0a8'],['#3a4f9a','#8fb6ff']];
-/* motivo abstracto para la cara de una caja o un sobre */
-function motif(x,y,w,h,c){const cx=x+w/2,cy=y+h/2,r=Math.min(w,h)*.3;switch(Math.floor(rnd()*5)){
- case 0:return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}"/><path d="M${x} ${y+h*.78}Q${cx} ${y+h*.5} ${x+w} ${y+h*.78}V${y+h}H${x}Z" fill="#0003"/>`;
- case 1:return `<path d="M${cx} ${cy-r*1.2}L${cx+r} ${cy}L${cx} ${cy+r*1.2}L${cx-r} ${cy}Z" fill="${c}"/>`;
- case 2:return `<path d="M${x} ${y+h}L${x+w*.38} ${y+h*.35}L${x+w*.6} ${y+h*.68}L${x+w*.76} ${y+h*.48}L${x+w} ${y+h}Z" fill="${c}"/>`;
- case 3:return `<path d="M${x} ${y+h*.6}L${x+w} ${y+h*.2}V${y+h*.46}L${x} ${y+h*.86}Z" fill="${c}"/>`;
- default:return `<path d="M${cx-r} ${cy+r*.6}Q${cx} ${cy-r*2} ${cx+r} ${cy+r*.6}Q${cx} ${cy} ${cx-r} ${cy+r*.6}Z" fill="${c}"/>`}}
-function sBox(x,base,w,h){const [a,b]=pick(PAL),y=base-h,t=Math.min(9,h*.14);return `<path d="M${x+5} ${y-t}H${x+w-5}L${x+w} ${y}H${x}Z" fill="${a}"/><path d="M${x+5} ${y-t}H${x+w-5}L${x+w} ${y}H${x}Z" fill="#fff4"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${a}"/>${motif(x+3,y+3,w-6,h-6,b)}<rect x="${x}" y="${y+h*.82}" width="${w}" height="${h*.08}" fill="#fff5"/>`}
-function sPack(x,base,w,h){const [a,b]=pick(PAL),y=base-h;return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${a}"/>${motif(x+2,y+h*.14,w-4,h*.7,b)}<path d="M${x} ${y+5}H${x+w}M${x} ${y+h-5}H${x+w}" stroke="#fff8" stroke-width="2"/><rect x="${x+w*.16}" y="${y}" width="${w*.12}" height="${h}" fill="#fff3"/>`}
-function sTin(x,base,w,h){const [a,b]=pick(PAL),y=base-h;return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${a}"/>${motif(x+5,y+h*.24,w-10,h*.66,b)}<rect x="${x-1.5}" y="${y}" width="${w+3}" height="${h*.2}" rx="4" fill="#dfe5ee"/><rect x="${x+w*.1}" y="${y+2}" width="${w*.3}" height="${h*.1}" rx="2" fill="#fff"/>`}
-function sBinder(x,base,w,h){const [a,b]=pick(PAL),y=base-h;return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${a}"/><rect x="${x+w*.22}" y="${y+h*.16}" width="${w*.56}" height="${h*.24}" rx="1" fill="#fff4dc"/><circle cx="${x+w/2}" cy="${y+h*.78}" r="${w*.2}" fill="${b}"/>`}
-function row(x0,x1,base,H,set){let x=x0,o='';while(true){const t=pick(set);let n,w,h,f;
- if(t==='box'){n=1;w=62+rnd()*26;h=H*(.62+rnd()*.24);f=sBox}else if(t==='pack'){n=3+Math.floor(rnd()*2);w=30;h=H*.68;f=sPack}else if(t==='tin'){n=1+Math.floor(rnd()*2);w=48;h=H*.6;f=sTin}else{n=4+Math.floor(rnd()*3);w=15;h=H*.82;f=sBinder}
- if(x+n*(w+2)>x1)return o;for(let i=0;i<n;i++){o+=f(+x.toFixed(1),base,+w.toFixed(1),+h.toFixed(1));x+=w+2}x+=9+rnd()*8}}
-function wallSVG(id){seed=7;const sh=[212,338,464];let o='';
- sh.forEach((y,i)=>{const H=104;
-  /* dos estanterías laterales y un expositor central */
-  [[14,262],[538,786]].forEach(([a,b])=>{o+=`<rect x="${a-6}" y="${y-H-8}" width="${b-a+12}" height="${H+8}" fill="#0f2733"/><rect x="${a-6}" y="${y-H-8}" width="${b-a+12}" height="16" fill="#0006"/><rect x="${a-6}" y="${y-H*.55}" width="${b-a+12}" height="${H*.55}" fill="url(#${id}g)"/>`+row(a,b,y,H,i===0?['box','tin','binder']:i===1?['pack','box','binder']:['box','box','tin','pack'])+`<rect x="${a-10}" y="${y}" width="${b-a+20}" height="11" fill="#a9743f"/><rect x="${a-10}" y="${y}" width="${b-a+20}" height="3" fill="#dba765"/><rect x="${a-10}" y="${y+11}" width="${b-a+20}" height="7" fill="#0005"/>`})});
- /* montantes */
- [4,262,528,786].forEach(x=>{o+=`<rect x="${x}" y="92" width="11" height="448" fill="#7d5229"/><rect x="${x}" y="92" width="3" height="448" fill="#b98247"/>`});
- /* centro: panel con sobres colgados bajo el rótulo */
- o+='<rect x="284" y="206" width="232" height="270" rx="6" fill="#d9b98c"/><rect x="284" y="206" width="232" height="270" rx="6" fill="none" stroke="#7d5229" stroke-width="7"/>';
- for(let r=0;r<3;r++)for(let c=0;c<5;c++){const x=300+c*42,y=224+r*82;o+=`<path d="M${x+16} ${y-6}v8" stroke="#5d3b1c" stroke-width="3"/>`+sPack(x,y+68,32,66)}
- /* rótulo */
- o+=`<path d="M320 60V122M480 60V122" stroke="#2a1a0d" stroke-width="3"/><rect x="272" y="118" width="256" height="66" rx="12" fill="#2b1830"/><rect x="278" y="124" width="244" height="54" rx="9" fill="none" stroke="#ffcf6b" stroke-width="3"/><text x="400" y="161" text-anchor="middle" font-family="Lilita One,sans-serif" font-size="28" letter-spacing="1" fill="#fff1c9">Sobres y cartas</text>`;
- /* lámparas */
- [138,400,662].forEach(x=>{o+=`<path d="M${x-150} 470L${x-24} 70H${x+24}L${x+150} 470Z" fill="url(#${id}l)"/><path d="M${x} 0V42" stroke="#1a0f07" stroke-width="4"/><path d="M${x-34} 72Q${x-30} 40 ${x} 40T${x+34} 72Z" fill="#c9503a"/><ellipse cx="${x}" cy="72" rx="34" ry="6" fill="#fff3c4"/>`});
- return `<svg class="shop-svg" viewBox="0 0 800 540" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="${id}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b4a55"/><stop offset="1" stop-color="#2f6f72"/></linearGradient><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a" stop-opacity="0"/><stop offset="1" stop-color="#ffd98a" stop-opacity=".3"/></linearGradient><linearGradient id="${id}l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9ae" stop-opacity=".34"/><stop offset="1" stop-color="#ffe9ae" stop-opacity="0"/></linearGradient></defs><rect width="800" height="540" fill="url(#${id}w)"/>${o}</svg>`}
+/* ---------- Fondo de la tienda ----------
+   Una sola imagen ligera con productos reales en las estanterías; se regenera con herramientas/estanteria.cjs */
+const WALL='<img class="shop-svg" src="img/tienda.webp" alt="" decoding="async" draggable="false">';
 const svgU=(w,h,b)=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${b}</svg>`)}")`;
 const WOOD=svgU(420,240,[0,1,2,3].map(i=>{const y=i*60,c=['#a66f3b','#9c6634','#ad7641','#a26a37'][i];return `<rect y='${y}' width='420' height='60' fill='${c}'/><path d='M0 ${y+18}Q105 ${y+8} 210 ${y+18}T420 ${y+18}M0 ${y+38}Q105 ${y+48} 210 ${y+38}T420 ${y+38}M0 ${y+50}Q140 ${y+44} 210 ${y+50}T420 ${y+50}' stroke='#6f431d55' stroke-width='2' fill='none'/><rect y='${y+58}' width='420' height='2' fill='#4f2d10'/><rect x='${(i*137+60)%400}' y='${y}' width='2' height='60' fill='#4f2d1099'/>`}).join(''));
 /* ---------- Estilos ---------- */
@@ -48,8 +20,8 @@ const css=`
 .playfield{background:#1c1009;--back:236px;--front:520px}
 #stage.playfield:before,#stage.playfield:after,#stage>.spark{display:none}
 .shop{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
-.shop-wall{position:absolute;left:0;right:0;top:0;height:calc(var(--back) + 4px);transition:filter .4s}
-.shop-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.shop-wall{position:absolute;left:0;right:0;top:0;height:calc(var(--back) + 4px);transition:filter .4s;background:#1f4a50}
+.shop-svg{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:50% 100%}
 .shop-wall:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0a0f14a8 0,#0a0f1422 34%,#0a0f1400 60%,#0a0f1480 100%),radial-gradient(ellipse at 50% 60%,#0000 46%,#05080c99 100%)}
 .playfield:not(.tb-idle) .shop-wall{filter:brightness(.55) saturate(.85)}
 .shop-top{position:absolute;left:0;right:0;top:var(--back);height:calc(var(--front) - var(--back));perspective:var(--persp,900px);perspective-origin:50% 0;overflow:hidden}
@@ -91,7 +63,7 @@ const css=`
 #stage #tbWraps{left:0;right:0;top:calc(var(--back) + 40px);bottom:auto;height:calc(var(--front) - var(--back) - 130px)}
 #stage #tbPile,#stage #tbFavs{bottom:auto;top:var(--pileY);transform:perspective(420px) rotateX(34deg);transform-origin:50% 100%}
 #tbPile .tb-label{left:-8px;transform:none}#tbFavs .tb-label{left:auto;right:-8px;transform:none}
-.playfield.tb-idle #companion{left:auto;right:6px;margin:0;bottom:auto;top:var(--lumoY)}
+.playfield.tb-idle #companion{left:auto;right:6px;margin:0;bottom:auto;top:var(--lumoY);transform:scale(var(--lumoS,1));transform-origin:100% 100%}
 .playfield.tb-idle #albPile{right:auto;left:22px;bottom:auto;top:var(--albY)}
 .iv-table{background:linear-gradient(180deg,#0005,#0000 30%),${WOOD};border:0;border-radius:14px;box-shadow:inset 0 5px 0 #d9a462,inset 0 -12px 0 #6e4119,0 14px 26px #000a}
 .iv-tok small{opacity:1;text-shadow:0 1px 3px #000}.iv-tok b{text-shadow:0 1px 3px #000}
@@ -105,11 +77,11 @@ const css=`
 `;
 const se=document.createElement('style');se.id='shop-css';se.textContent=css;document.head.append(se);
 /* ---------- Montaje ---------- */
-const inner=id=>`<div class="shop-wall">${wallSVG(id)}</div><div class="shop-top"><div class="shop-plane"><div class="shop-mat"></div></div></div><div class="shop-edge"></div><div class="shop-front"></div>`;
-const shop=document.createElement('div');shop.className='shop';shop.setAttribute('aria-hidden','true');shop.innerHTML=inner('sA')+'<div class="shop-hero"></div>';
+const inner=()=>`<div class="shop-wall">${WALL}</div><div class="shop-top"><div class="shop-plane"><div class="shop-mat"></div></div></div><div class="shop-edge"></div><div class="shop-front"></div>`;
+const shop=document.createElement('div');shop.className='shop';shop.setAttribute('aria-hidden','true');shop.innerHTML=inner()+'<div class="shop-hero"></div>';
 const goodsEl=document.createElement('div');goodsEl.id='tbGoods';
 st.prepend(shop);st.insertBefore(goodsEl,sc);
-function backdrop(){const d=document.createElement('div');d.className='shop-mini';d.setAttribute('aria-hidden','true');d.innerHTML=inner('sB');return d}
+function backdrop(){const d=document.createElement('div');d.className='shop-mini';d.setAttribute('aria-hidden','true');d.innerHTML=inner();return d}
 let list=[],sig='';
 const px=(k,v)=>st.style.setProperty(k,Math.round(v)+'px');
 function layout(){const W=st.clientWidth;if(!W)return;const mob=W<600,b=sc.querySelector('#booster'),idle=!!b,tools=document.getElementById('tbTop'),up=mob&&!(tools&&tools.offsetHeight>10)?50:0;/* sin barra de botones arriba, todo sube */
@@ -118,7 +90,7 @@ function layout(){const W=st.clientWidth;if(!W)return;const mob=W<600,b=sc.query
   const cta=document.querySelector('.sm-cta'),nav=document.querySelector('.views'),bot=e=>e&&e.offsetHeight&&getComputedStyle(e).position!=='static'?e.offsetHeight+8:0;
   const room=innerHeight-(st.getBoundingClientRect().top+scrollY)-bot(cta)-bot(nav),cut=Math.max(0,pt+bh+146-room),a=Math.min(cut,pt-46);
   pt-=a;bh=Math.max(180,bh-(cut-a));back=Math.round(pt+bh*.35)}
- px('--bh',bh);
+ px('--bh',bh);st.style.setProperty('--lumoS',bh<230?.78:1);
  st.classList.toggle('tb-idle',idle);st.dataset.shop=idle?'idle':sc.querySelector('.result-grid')?'sum':'busy';
  px('--back',back);px('--pt',pt);px('--rowH',mob?136:172);
  const H=st.clientHeight,at=el=>{let y=0;for(let e=el;e&&e!==st;e=e.offsetParent)y+=e.offsetTop;return y};
