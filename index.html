@@ -55,7 +55,7 @@ select.field{background-image:linear-gradient(45deg,transparent 50%,var(--gold) 
 .actions{display:flex;gap:8px;margin-top:12px}.actions .btn{flex:1;font-size:13px;padding:10px 8px}
 .note{font-size:11px;line-height:1.55;color:var(--muted);margin:14px 0 0}
 /* Mesa */
-.playfield{position:relative;min-height:600px;border-radius:24px;overflow:hidden;display:grid;place-items:center;text-align:center;border:1px solid #ffffff14;box-shadow:var(--shadow),inset 0 0 120px #0009;background:radial-gradient(ellipse at 50% 38%,#1d4f72 0,var(--felt) 45%,var(--felt-2) 100%)}
+.playfield{position:relative;min-height:600px;border-radius:24px;overflow:hidden;overflow:clip;display:grid;place-items:center;text-align:center;border:1px solid #ffffff14;box-shadow:var(--shadow),inset 0 0 120px #0009;background:radial-gradient(ellipse at 50% 38%,#1d4f72 0,var(--felt) 45%,var(--felt-2) 100%)}
 .playfield:before{content:"";position:absolute;inset:14px;border-radius:16px;border:1px dashed #ffffff1c;pointer-events:none}
 .playfield:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;background:repeating-linear-gradient(45deg,#fff0 0 6px,#ffffff10 6px 7px)}
 .spark{position:absolute;color:var(--gold);opacity:.5;font-size:18px;animation:float 4s ease-in-out infinite;pointer-events:none}.spark.one{top:9%;left:12%}.spark.two{right:12%;top:16%;color:var(--cyan);animation-delay:-1.3s}.spark.three{bottom:12%;left:20%;color:var(--coral);animation-delay:-2.6s}
@@ -408,7 +408,7 @@ function rateForCard(c,s=currentSet()){const rows=setRates(s);const row=rows.fin
 function confidenceText(v){return ({high:'alta',moderate:'media',limited:'limitada',estimated:'estimada'})[v]||'limitada'}
 function oddsText(c){const row=rateForCard(c);if(row&&row.cards_in_rarity){const chance=Number(row.rate)/Number(row.cards_in_rarity);if(chance>0)return `Aprox. 1 de ${Math.max(1,Math.round(1/chance))} sobres para esta carta · confianza ${confidenceText(row.confidence)}.`}if(row)return `Esta rareza aparece en ${Math.round(Number(row.rate)*1000)/10}% de los sobres muestreados · confianza ${confidenceText(row.confidence)}.`;if(setRates(currentSet()).length)return `Probabilidad basada en rareza observada; sin tasa individual publicada para esta carta.`;return 'Estimación: no encontramos una muestra publicada para esta expansión.'}
 function packRateNote(s){const rows=setRates(s);if(!rows.length)return 'Esta expansión aún no tiene datos medidos en la fuente; las rarezas se simulan con una estimación conservadora.';const confidence=rows.reduce((best,r)=>({high:3,moderate:2,limited:1,estimated:0}[r.confidence]||0)>({high:3,moderate:2,limited:1,estimated:0}[best]||0)?r.confidence:best,'limited');return `Ratios observados en aperturas físicas · confianza ${confidenceText(confidence)} · no son garantía por sobre.`}
-function paintLogo(s){const src=logoImage(s);setLogo.innerHTML=src?`<img src="${esc(src)}" alt="Logo de ${esc(s.name)}" onerror="this.remove();this.parentElement.innerHTML='<span>POKÉMON TCG</span>'">`:'<span>POKÉMON TCG</span>'}
+function paintLogo(s){const src=logoImage(s);setLogo.innerHTML=src?`<img src="${esc(src)}" alt="Logo de ${esc(s.name)}" onerror="if(this.parentElement)this.parentElement.innerHTML='<span>POKÉMON TCG</span>'">`:'<span>POKÉMON TCG</span>'}
 async function loadCover(s){updatePackValue(s);const token=++coverToken;selectedArt='';selectedPack='';selectedPackRaw=false;const rows=setRates(s);selectedSetRates=rows;document.querySelector('#oddsNote').textContent=packRateNote(s);renderIdle();loadPack(s,token);try{const r=await fetch(`${apiOf(s)}/sets/${encodeURIComponent(s.rawId||s.id)}`);if(!r.ok)return;const d=await r.json();const art=(d.cards||[]).filter(c=>c.image);if(!art.length)return;s.releaseDate=d.releaseDate||s.releaseDate;s.serie=d.serie||s.serie;selectedArt=cardImage(art[art.length-1]);document.querySelector('#setSeries').textContent=s.serie?.name||'Colección Pokémon';if(token===coverToken&&currentMode==='idle')renderIdle()}catch{}}
 function updateSet(){const s=currentSet();document.querySelector('#setSeries').textContent=s?.serie?.name||'Colección Pokémon';document.querySelector('#setCount').textContent=s?`${s.cardCount?.total||'?'} cartas`:'';paintLogo(s);if(s&&currentMode==='idle')loadCover(s)}
 const TIERS={common:{label:'Común',icon:'●'},rare:{label:'Rara',icon:'★'},holo:{label:'Doble rara',icon:'★★'},ultra:{label:'Ultra rara',icon:'★★★'},secret:{label:'Secreta',icon:'✦✦✦'}};
@@ -2168,6 +2168,8 @@ body.sm-idle #scene .scene-caption,body.sm-idle #scene .stage-title,body.sm-idle
 .qm .qrw span{padding:0;background:none;color:var(--muted)}
 .qm.rdy{padding:14px 12px;margin:8px 0;border-radius:16px;background:#2a2a1c}
 /* Panel inferior */
+/* Avisos arriba: abajo tapaban «Abrir sobre» */
+.fav-toast{bottom:auto;top:calc(58px + env(safe-area-inset-top));width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;transform:translate(-50%,-30px)}
 body.sm-lock{overflow:hidden}
 #smSheet.on{display:block;position:fixed;inset:0;z-index:150}
 .sm-bg{position:absolute;inset:0;background:#040a13b3;animation:smFade .2s}
@@ -2286,9 +2288,6 @@ function openMore(){const t=mk('div','sm-tiles','');[['star','Favoritas',()=>go(
  snd&&row('sound','Sonido y vibración','',()=>{snd.click();openMore()},{keep:1,tag:mut?'Apagado':'Encendido'})])}
 const gift=mk('button','sm-ui sm-gift',ic('gift')+'<i class="sm-dot" hidden></i>','Regalos');gift.addEventListener('click',openGifts);
 const more=mk('button','sm-ui sm-more',ic('more')+'<span>MÁS</span>');more.setAttribute('aria-haspopup','dialog');more.addEventListener('click',openMore);
-
-/* selectSet la usaban «Sobre del día» y la mesa, pero no existía en ningún sitio */
-if(typeof window.selectSet!=='function')window.selectSet=id=>{if(searchSet.value){searchSet.value='';searchSet.dispatchEvent(new Event('input'))}setSelect.value=id;setSelect.dispatchEvent(new Event('change',{bubbles:true}))};
 
 /* ---- Montaje y estado ---- */
 const ch=$('.chooser');ch.append(setBtn,cta);$('header').append(gift);$('.views').append(more);

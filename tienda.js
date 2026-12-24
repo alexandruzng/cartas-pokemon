@@ -96,7 +96,7 @@ const css=`
 .iv-table{background:linear-gradient(180deg,#0005,#0000 30%),${WOOD};border:0;border-radius:14px;box-shadow:inset 0 5px 0 #d9a462,inset 0 -12px 0 #6e4119,0 14px 26px #000a}
 .iv-tok small{opacity:1;text-shadow:0 1px 3px #000}.iv-tok b{text-shadow:0 1px 3px #000}
 @keyframes shopIn{from{opacity:0;transform:translateY(-26px)}}
-@media(max-width:700px){.playfield.tb-idle .booster{width:170px;height:255px}.playfield.tb-idle .stage-title{font-size:23px}}
+@media(max-width:700px){.playfield.tb-idle .booster{width:calc(var(--bh,255px)*.667);height:var(--bh,255px)}.playfield.tb-idle .stage-title{font-size:23px}}
 @media(prefers-reduced-motion:reduce){.tb-obj>span{animation:none}}
 /* Trozo de tienda para presentar un solo producto */
 .shop-mini{position:absolute;inset:0;isolation:isolate;border-radius:20px;overflow:hidden;--back:58%;--front:calc(100% - 52px);box-shadow:0 14px 30px #0009}
@@ -112,9 +112,15 @@ st.prepend(shop);st.insertBefore(goodsEl,sc);
 function backdrop(){const d=document.createElement('div');d.className='shop-mini';d.setAttribute('aria-hidden','true');d.innerHTML=inner('sB');return d}
 let list=[],sig='';
 const px=(k,v)=>st.style.setProperty(k,Math.round(v)+'px');
-function layout(){const W=st.clientWidth;if(!W)return;const mob=W<600,b=sc.querySelector('#booster'),idle=!!b,tools=document.getElementById('tbTop'),up=mob&&!(tools&&tools.offsetHeight>10)?50:0,back=(mob?236:300)-up;/* sin barra de botones arriba, todo sube */
+function layout(){const W=st.clientWidth;if(!W)return;const mob=W<600,b=sc.querySelector('#booster'),idle=!!b,tools=document.getElementById('tbTop'),up=mob&&!(tools&&tools.offsetHeight>10)?50:0;/* sin barra de botones arriba, todo sube */
+ let pt=(mob?146:150)-up,back=(mob?236:300)-up,bh=255;
+ if(up&&idle){/* pantallas bajas: se encoge para que el borde de la mesa no quede bajo el botón «Abrir sobre» y las pestañas */
+  const cta=document.querySelector('.sm-cta'),nav=document.querySelector('.views'),bot=e=>e&&e.offsetHeight&&getComputedStyle(e).position!=='static'?e.offsetHeight+8:0;
+  const room=innerHeight-(st.getBoundingClientRect().top+scrollY)-bot(cta)-bot(nav),cut=Math.max(0,pt+bh+146-room),a=Math.min(cut,pt-46);
+  pt-=a;bh=Math.max(180,bh-(cut-a));back=Math.round(pt+bh*.35)}
+ px('--bh',bh);
  st.classList.toggle('tb-idle',idle);st.dataset.shop=idle?'idle':sc.querySelector('.result-grid')?'sum':'busy';
- px('--back',back);px('--pt',(mob?146:150)-up);px('--rowH',mob?136:172);
+ px('--back',back);px('--pt',pt);px('--rowH',mob?136:172);
  const H=st.clientHeight,at=el=>{let y=0;for(let e=el;e&&e!==st;e=e.offsetParent)y+=e.offsetTop;return y};
  let front=H-30,base=0;
  if(idle){base=at(b)+b.offsetHeight;const t=sc.querySelector('.stage-title'),see=!!(t&&t.offsetParent);px('--pb',see?22:mob?146:182);front=see?at(t)-32:base+(mob?138:174);shop.lastElementChild.style.top=base-3+'px'}
@@ -140,8 +146,6 @@ function place(W,back,front,base,mob,bw){
   return `<button type="button" class="tb-obj${c}" data-u="${esc(g.uid)}" data-k="${g.kind}" style="--x:${x.toFixed(1)}px;--y:${y.toFixed(1)}px;--mw:${w.toFixed(0)}px;--mh:${h.toFixed(0)}px;z-index:${Math.round(y)}" title="Abrir ${word}: ${esc(name)}" aria-label="Abrir ${word} de ${esc(name)}${g.n>1?`, quedan ${g.n}`:''}"><span${old.has(String(g.uid))?' style="animation:none"':''}>${body}${g.n>1?`<b>×${g.n}</b>`:''}</span></button>`}).join('')+(rest?`<button type="button" class="tb-more" style="--x:${(x0+vis.length*pw).toFixed(1)}px;--y:${front-44}px;z-index:9999" aria-label="Ver los ${rest} objetos restantes">+${rest}</button>`:'')}
 function goods(l){list=l||[];layout()}
 goodsEl.addEventListener('click',e=>{const o=e.target.closest('.tb-obj');if(o)return window.Mesa?.openItem(o.dataset.u);if(e.target.closest('.tb-more'))window.PackInventory?.show('mesa')});
-/* con ratón, el navegador arrastraba la foto del sobre y anulaba el corte */
-sc.addEventListener('dragstart',e=>e.preventDefault());
 let raf=0;const later=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(layout)};
 new MutationObserver(layout).observe(sc,{childList:true});
 if(window.ResizeObserver)new ResizeObserver(later).observe(st);else addEventListener('resize',later);
