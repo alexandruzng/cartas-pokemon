@@ -808,7 +808,7 @@ bar.addEventListener('click',e=>{if(e.target.closest('button'))pause()});
 function leaveRun(){st.running=false;document.body.classList.remove('bx-run');bar.hidden=true;localStorage.removeItem(RUN_KEY);reset();if(currentSet())updateSet()}
 async function toStage(){if(!st)return;ov.hidden=true;ov.innerHTML='';document.body.classList.remove('bx-open');document.body.classList.add('bx-run');busy=false;st.running=true;saveRun();
 if(!/^#?(sobres|)$/.test(location.hash))location.hash='#sobres';nextPack()}
-function nextPack(){const s=runSet();flipToken++;clearTimeout(flipTimer);pack=[];revealed=0;currentMode='idle';
+function nextPack(){const s=runSet();flipToken++;pack=[];revealed=0;currentMode='idle';
 if(setSelect.value!==s.id){searchSet.value='';applyFilter();setSelect.value=s.id;setSelect.dispatchEvent(new Event('change'))}
 else{const a=st.arts.length?st.arts[st.opened%st.arts.length]:null;if(a){coverToken++;selectedPack=a.src;selectedPackRaw=a.raw}renderIdle()}
 document.querySelector('#stage').scrollIntoView({behavior:reduceMotion?'auto':'smooth',block:'start'})}
