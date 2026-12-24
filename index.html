@@ -453,6 +453,7 @@ const clear=()=>{drag=false;line?.remove();line=null};
 b.addEventListener('pointerdown',e=>{if(busy||b.dataset.cut||(e.pointerType==='mouse'&&e.button!==0))return;[sx,sy]=pos(e);ex=sx;ey=sy;drag=true;try{b.setPointerCapture(e.pointerId)}catch{}});
 b.addEventListener('pointermove',e=>{if(!drag)return;[ex,ey]=pos(e);const l=Math.hypot(ex-sx,ey-sy);if(l<10)return;if(!line){line=document.createElement('i');line.className='cutline';b.append(line)}line.style.cssText=`left:${sx}px;top:${sy}px;width:${l}px;transform:rotate(${Math.atan2(ey-sy,ex-sx)}rad)`});
 b.addEventListener('pointerup',e=>{if(!drag)return;[ex,ey]=pos(e);const l=Math.hypot(ex-sx,ey-sy);clear();if(l>=36){swiped=true;setTimeout(()=>{swiped=false},80);cutPack(b,sx,sy,ex,ey)}});
+b.addEventListener('dragstart',e=>e.preventDefault());/* con ratón, arrastrar la foto anulaba el corte */
 b.addEventListener('pointercancel',clear);
 b.addEventListener('click',()=>{if(swiped)return;go()})}
 function renderIdle(){const s=currentSet();scene.innerHTML=`<div class="scene-caption">✦ Sobre seleccionado</div>${boosterHTML(s)}<span class="hint">Desliza el dedo por el sobre para cortarlo</span><h2 class="stage-title">${esc(s?.name||'Escoge una expansión')}</h2><p class="stage-copy">${esc(packRateNote(s))}</p>`;const b=scene.querySelector('#booster');const go=()=>{if(busy||b.dataset.cut||b.classList.contains('tearing'))return;b.classList.add('tearing');window.SFX?.cut();navigator.vibrate?.(15);setTimeout(openPack,reduceMotion?0:480)};bindCut(b,go);b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})}
@@ -779,37 +780,68 @@ setSelect.addEventListener('change',refresh);
 new MutationObserver(refresh).observe(setSelect,{attributes:true,attributeFilter:['disabled'],childList:true});
 const ov=document.createElement('div');ov.id='boxOv';ov.hidden=true;ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Abrir caja entera');document.body.appendChild(ov);
 let st=null;
-function close(quiet){ov.hidden=true;ov.innerHTML='';document.body.classList.remove('bx-open');if(st){busy=false;st=null}try{renderCollection()}catch(e){}if(quiet!==true)window.dispatchEvent(new Event('bx:closed'))}
+function close(quiet){if(st&&st.item&&!st.running&&!st.opened&&window.PackInventory)PackInventory.put({...st.item,back:1});/* cerrada sin abrir: vuelve a la mesa */ov.hidden=true;ov.innerHTML='';document.body.classList.remove('bx-open');if(st){busy=false;st=null}try{renderCollection()}catch(e){}if(quiet!==true)window.dispatchEvent(new Event('bx:closed'))}
 const X='<button class="bx-x" data-a="close" aria-label="Cerrar">✕</button>';
 function loading(msg){ov.innerHTML=`<div class="bx-panel">${X}<div class="loading"><span class="spinner"></span><b>${esc(msg)}</b></div></div>`}
-async function start(sArg){const s=sArg||currentSet();if(!s||busy)return;busy=true;const box=await boxFor(s);if(!box){busy=false;return}
-st={set:s,box,n:BOX_PACKS,size:packConfig(s).size,opened:0,cards:[],working:false,all:null,boxImg:null,packImg:null};
+async function start(sArg,item){const s=sArg||currentSet();pause();if(!s||busy)return;busy=true;const box=await boxFor(s);if(!box){busy=false;return}
+st={set:s,box,n:BOX_PACKS,size:packConfig(s).size,opened:0,cards:[],log:[],arts:[],item:item||null,running:false,boxImg:null};
 ov.hidden=false;document.body.classList.add('bx-open');loading(`Preparando la caja de ${s.name}…`);
-try{const ids=await packIdsFor(s);const [all,b,p]=await Promise.all([getCards(s),cutoutPack(box.id),ids.length?cutoutPack(ids[0]):null,Promise.race([cloudDone,sleep(4000)])]);if(!all.length)throw Error('Esta expansión no tiene cartas en el catálogo.');st.all=all;st.boxImg=b||{src:`/api/pack?img=${box.id}`,raw:true};st.packImg=p&&!p.raw?p.src:null;renderIntro()}
+try{const ids=await packIdsFor(s);const [all,b]=await Promise.all([getCards(s),cutoutPack(box.id),Promise.race([cloudDone,sleep(4000)])]);if(!all.length)throw Error('Esta expansión no tiene cartas en el catálogo.');st.boxImg=b||{src:`/api/pack?img=${box.id}`,raw:true};if(!st.sets)loadArts(ids);if(item&&item.run){await restore(item.run);return toStage()}renderIntro()}
 catch(e){ov.innerHTML=`<div class="bx-panel">${X}<p class="status">${esc(e.message||'No se pudo preparar la caja.')}</p></div>`}}
-async function startProd(s,prod){if(!s||busy||!prod)return;busy=true;
-if(prod.mixed){const pool=sets.filter(x=>!noBox(x)&&Number(String(x.releaseDate||'').slice(0,4))>=2023),pick=[];while(pick.length<prod.packs&&pool.length)pick.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);if(pick.length)s=pick[0];prod=Object.assign({},prod);var mixSets=pick}
-st={set:s,box:null,prod,sets:prod.mixed?mixSets:null,allL:null,n:prod.packs,size:packConfig(s).size,opened:0,cards:[],working:false,all:null,boxImg:null,packImg:null};
+async function startProd(s,prod,item){pause();if(!s||busy||!prod)return;busy=true;
+if(prod.mixed&&item&&item.run&&item.run.sets){var mixSets=item.run.sets.map(id=>sets.find(x=>x.id===id)).filter(Boolean)}else if(prod.mixed){const pool=sets.filter(x=>/^(sv|me)\d/.test(x.id)),pick=[]/* de 2023 en adelante; la lista de expansiones no trae fecha */;while(pick.length<prod.packs&&pool.length)pick.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);if(pick.length)s=pick[0];prod=Object.assign({},prod);mixSets=pick}
+st={set:s,box:null,prod,sets:prod.mixed?mixSets:null,n:prod.packs,size:packConfig(s).size,opened:0,cards:[],log:[],arts:[],item:item||null,running:false,boxImg:null};
 ov.hidden=false;document.body.classList.add('bx-open');loading(`Preparando ${prod.name}…`);
-try{const ids=await packIdsFor(s);const [all,b,p]=await Promise.all([getCards(s),cutoutPack(prod.id),ids.length?cutoutPack(ids[0]):null,Promise.race([cloudDone,sleep(4000)])]);if(!all.length)throw Error('Esta expansión no tiene cartas en el catálogo.');st.all=all;if(st.sets)st.allL=[all,...await Promise.all(st.sets.slice(1).map(x=>getCards(x)))];if(st.allL&&st.allL.some(l=>!l.length))throw Error('No se pudieron cargar las expansiones del pack.');st.boxImg=b||{src:`/api/pack?img=${prod.id}`,raw:true};st.packImg=p&&!p.raw?p.src:null;renderIntro()}
+try{const ids=await packIdsFor(s);const [all,b]=await Promise.all([getCards(s),cutoutPack(prod.id),Promise.race([cloudDone,sleep(4000)])]);if(!all.length)throw Error('Esta expansión no tiene cartas en el catálogo.');if(st.sets&&(await Promise.all(st.sets.map(x=>getCards(x)))).some(l=>!l.length))throw Error('No se pudieron cargar las expansiones del pack.');st.boxImg=b||{src:`/api/pack?img=${prod.id}`,raw:true};if(!st.sets)loadArts(ids);if(item&&item.run){await restore(item.run);return toStage()}renderIntro()}
 catch(e){ov.innerHTML=`<div class="bx-panel">${X}<p class="status">${esc(e.message||'No se pudo preparar el producto.')}</p></div>`}}
 const promoNames=pr=>(pr.promos||[]).map(x=>esc(x.name)).join(', ');
 function renderProdIntro(){const pr=st.prod,pl=promoNames(pr);ov.innerHTML=`<div class="bx-panel">${X}<div class="bx-cap">✦ ${esc(PK[pr.kind]||'Producto')}</div><img class="bx-box${st.boxImg.raw?' raw':''}" src="${esc(st.boxImg.src)}" alt="${esc(pr.name)}"><h2 class="stage-title">${esc(pr.name)}</h2><p class="bx-facts"><b>${st.n}</b> sobre${st.n>1?'s':''} × <b>${st.size}</b> cartas${pl?` + <b>${pr.promos.length}</b> promo`:''}</p><p class="bx-note">Contenido según la ficha oficial (TCGplayer)${pr.est?'; el nº de sobres es una estimación por época':''}${pr.mixed?'. Los 3 sobres son de expansiones distintas, elegidas al azar: '+esc((st.sets||[]).map(x=>x.name).join(', ')):''}.${pl?` Carta promocional: ${pl}.`:''}</p><div class="bx-actions"><button class="btn primary" data-a="next">✦ Abrir el primer sobre</button><button class="btn ghost" data-a="prods">Otros productos</button></div></div>`}
 function givePromos(){if(!st.prod||st.promoDone)return;st.promoDone=true;const got=(st.prod.promos||[]).filter(x=>x.id).map(x=>({id:'promo-'+x.id,name:x.name,rarity:'Promo',localId:'PROMO',thirdParty:{tcgplayer:String(x.id)}}));st.promoCards=got;if(got.length){addPackToCollection(got,st.set);st.cards.push(...got)}}
 function promoBlock(){if(!st.prod||!(st.prod.promos||[]).length)return '';const pc=st.promoCards||[],miss=(st.prod.promos||[]).filter(x=>!x.id).map(x=>esc(x.name)).join(', ');return `<h3 class="bx-sub">✦ Carta promocional</h3><div class="bx-row">${pc.map((c,i)=>`<div class="bx-best">${cardHTML(c,i)}<div class="name">${esc(c.name)}</div></div>`).join('')}</div>${miss?`<p class="bx-note">También incluye: ${miss} (sin imagen en el catálogo).</p>`:''}`}
-async function showProducts(s){ov.hidden=false;document.body.classList.add('bx-open');loading('Buscando productos…');const list=await prodsFor(s);
+async function showProducts(s){pause();ov.hidden=false;document.body.classList.add('bx-open');loading('Buscando productos…');const list=await prodsFor(s);
 if(!list.length){ov.innerHTML=`<div class="bx-panel">${X}<p class="status">No hay productos sellados de esta expansión en el catálogo.</p></div>`;return}
 const g={};list.forEach((p,i)=>{(g[p.kind]=g[p.kind]||[]).push([p,i])});const nm=p=>{const t=String(s.name||'');return p.name.toLowerCase().startsWith(t.toLowerCase())?p.name.slice(t.length).trim()||p.name:p.name};
 ov._pl=list;ov._ps=s;
 ov.innerHTML=`<div class="bx-panel pd-panel">${X}<div class="bx-cap">✦ Productos de ${esc(s.name)}</div><p class="bx-note">Cada producto trae los sobres y la promo que indica su ficha oficial.</p>${Object.keys(PK).filter(k=>g[k]).map(k=>`<h3 class="bx-sub">${PK[k]}</h3><div class="pd-grid">${g[k].map(([p,i])=>`<div class="pd-card"><img loading="lazy" src="/api/pack?img=${p.id}" alt="" onerror="this.style.visibility='hidden'"><b>${esc(nm(p))}</b><small>${p.packs} sobre${p.packs>1?'s':''}${p.est?'*':''}${p.promos.length?' + promo: '+promoNames(p):''}</small><div class="pd-btns"><button class="btn primary" data-a="pd-open" data-i="${i}">Abrir</button><button class="btn ghost" data-a="pd-mesa" data-i="${i}">A la mesa</button></div></div>`).join('')}</div>`).join('')}<p class="bx-note">* Nº de sobres estimado por época (la ficha no lo detalla).</p></div>`}
 function renderIntro(){if(st.prod)return renderProdIntro();const s=st.set,t=st.n*st.size;ov.innerHTML=`<div class="bx-panel">${X}<div class="bx-cap">✦ Caja entera</div><img class="bx-box${st.boxImg.raw?' raw':''}" src="${esc(st.boxImg.src)}" alt="Caja de ${esc(s.name)}"><h2 class="stage-title">${esc(s.name)}</h2><p class="bx-facts"><b>${st.n}</b> sobres × <b>${st.size}</b> cartas = <b>${t}</b> cartas</p><p class="bx-note">Caja de refuerzos estándar de ${st.n} sobres. Precio aprox. de la caja: ${eur(packPriceEUR(s)*st.n)}.</p><div class="bx-actions"><button class="btn primary" data-a="next">✦ Abrir el primer sobre</button></div></div>`}
 function cardHTML(c,i){const hit=rarityRank(c)>=5;return `<div class="bx-card${hit?' hit':''}" style="--i:${i}">${imageHTML(c,'')}${newCards.has(c)?'<span class="new">¡NUEVA!</span>':''}${c._wish?'<span class="new" style="top:auto;bottom:-6px;background:var(--gold);color:#3b2a06">★ DESEADA</span>':''}</div>`}
-function renderPack(pk,tearing){const k=st.opened,left=st.n-k,pct=Math.round(k/st.n*100);const row=tearing&&st.packImg&&!reduceMotion?`<div class="bx-row"><img class="bx-pack" src="${esc(st.packImg)}" alt=""></div>`:`<div class="bx-row">${pk.map(cardHTML).join('')}</div>`;
-const best=[...pk].sort((a,b)=>rarityRank(b)-rarityRank(a))[0];
-ov.innerHTML=`<div class="bx-panel">${X}<div class="bx-cap">Sobre ${k} de ${st.n}${st.sets?' · '+esc(st.sets[k-1]?.name||''):''}</div><div class="bx-bar"><i style="width:${pct}%"></i></div>${row}${tearing?'':`<p class="bx-note">Valor del sobre: ${totalsByCurrency(pk)}${best&&rarityRank(best)>=3?` · lo mejor: <b>${esc(best.name)}</b>`:''}</p>`}<div class="bx-actions">${left>0?`<button class="btn primary" data-a="next">Abrir sobre ${k+1}</button>${left>5?'<button class="btn secondary" data-a="five">Abrir 5 más</button>':''}<button class="btn ghost" data-a="all">Abrir el resto</button>`:'<button class="btn primary" data-a="sum">Ver el resumen de la caja</button>'}${k>0&&left>0?'<button class="btn ghost" data-a="sum">Terminar y ver resumen</button>':''}</div></div>`}
-async function openOne(show){const sx=st.sets?st.sets[st.opened]:st.set,pk=buildPack(st.allL?st.allL[st.opened]:st.all,sx);addPackToCollection(pk,sx);st.cards.push(...pk);st.opened++;if(show){renderPack(pk,true);await sleep(reduceMotion||!st.packImg?0:520);if(!st)return;renderPack(pk,false)}return pk}
-async function step(n){if(!st||st.working||st.opened>=st.n)return;st.working=true;try{for(let i=0;i<n&&st&&st.opened<st.n;i++){const pk=await openOne(true);if(n>1&&st){await sleep(reduceMotion?0:380)}else if(!pk)break}}finally{if(st)st.working=false}if(st&&st.opened>=st.n)renderSummary()}
-async function rest(){if(!st||st.working)return;st.working=true;try{while(st&&st.opened<st.n){const sx=st.sets?st.sets[st.opened]:st.set,pk=buildPack(st.allL?st.allL[st.opened]:st.all,sx);addPackToCollection(pk,sx);st.cards.push(...pk);st.opened++;renderPack(pk,false);await sleep(reduceMotion?10:260)}}finally{if(st)st.working=false}if(st)renderSummary()}
+// --- Apertura sobre a sobre: la caja se queda en curso y cada sobre pasa por la apertura normal de la mesa (cortar + carta a carta).
+const RUN_KEY='pokemonCajaEnCursoV1';
+const running=()=>!!(st&&st.running);
+const runSet=()=>st.sets?st.sets[Math.min(st.opened,st.n-1)]:st.set;
+const pick1=o=>({uid:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),kind:st.prod?'prod':'box',setId:st.set.id,...(st.prod?{prod:st.prod}:{}),...o});
+const runItem=()=>pick1({run:{opened:st.opened,left:st.n-st.opened,sets:st.sets?st.sets.map(x=>x.id):null,log:st.log}});
+const saveRun=()=>{try{localStorage.setItem(RUN_KEY,JSON.stringify(runItem()))}catch(e){}};
+const bar=document.createElement('div');bar.id='bxRun';bar.hidden=true;document.querySelector('#stage').append(bar);
+function paintBar(){bar.hidden=!running();if(bar.hidden)return;const k=Math.min(st.n,st.opened+(currentMode==='idle'?1:0));
+bar.innerHTML=`<div class="bxr-t"><b>${esc(st.prod?st.prod.name:st.set.name)}</b><span>Sobre ${Math.max(1,k)} de ${st.n}</span><i style="--p:${Math.round(st.opened/st.n*100)}%"></i></div>${currentMode==='idle'||currentMode==='summary'?'<button type="button">Seguir luego</button>':''}`}
+bar.addEventListener('click',e=>{if(e.target.closest('button'))pause()});
+function leaveRun(){st.running=false;document.body.classList.remove('bx-run');bar.hidden=true;localStorage.removeItem(RUN_KEY);reset();if(currentSet())updateSet()}
+async function toStage(){if(!st)return;ov.hidden=true;ov.innerHTML='';document.body.classList.remove('bx-open');document.body.classList.add('bx-run');busy=false;st.running=true;saveRun();
+if(!/^#?(sobres|)$/.test(location.hash))location.hash='#sobres';nextPack()}
+function nextPack(){const s=runSet();flipToken++;clearTimeout(flipTimer);pack=[];revealed=0;currentMode='idle';
+if(setSelect.value!==s.id){searchSet.value='';applyFilter();setSelect.value=s.id;setSelect.dispatchEvent(new Event('change'))}
+else{const a=st.arts.length?st.arts[st.opened%st.arts.length]:null;if(a){coverToken++;selectedPack=a.src;selectedPackRaw=a.raw}renderIdle()}
+document.querySelector('#stage').scrollIntoView({behavior:reduceMotion?'auto':'smooth',block:'start'})}
+function pause(){if(!running())return;const b=scene.querySelector('#booster');if(b&&(b.dataset.cut||b.classList.contains('tearing')))return;if(st.opened>=st.n)return finish();
+const it=runItem();leaveRun();st=null;window.PackInventory&&PackInventory.put(it);favToast(`📦 Guardada en la mesa: quedan ${it.run.left} sobre${it.run.left===1?'':'s'}`)}
+function finish(){if(!running())return;leaveRun();busy=true;ov.hidden=false;document.body.classList.add('bx-open');renderSummary()}
+// Retoma una caja guardada: recupera las cartas ya sacadas para el resumen final
+async function restore(run){const map=new Map(),ids=[...new Set(run.log.map(x=>x[0]))];for(const id of ids){const x=sets.find(z=>z.id===id);if(x)for(const c of await getCards(x))map.set(id+'|'+c.id,c)}
+st.opened=run.opened;st.log=run.log;st.cards=run.log.map(([a,b,n])=>{const c=map.get(a+'|'+b);if(!c)return null;const o={...c};if(n)newCards.add(o);return o}).filter(Boolean)}
+async function loadArts(ids){const me=st;for(const id of ids){const a=await cutoutPack(id);if(st!==me)return;if(a)me.arts.push(a)}}
+// Enganches a la apertura normal. Se llama al final de la página, cuando los demás módulos ya han envuelto estas funciones.
+function hook(){
+const _b=buildPack;buildPack=function(){const p=_b.apply(this,arguments);if(p)p.forEach((c,i)=>{p[i]={...c}});return p};/* cada carta sacada es una copia: «¡NUEVA!» solo sale la primera vez */
+const _a=addPackToCollection;addPackToCollection=function(cards,s){const r=_a.apply(this,arguments);if(running()&&currentMode==='loading'){st.cards.push(...cards);cards.forEach(c=>st.log.push([s.id,c.id,newCards.has(c)?1:0]));st.opened++;saveRun()}return r};
+const lock=()=>{if(running()){setSelect.disabled=searchSet.disabled=true}paintBar()};
+const _i=renderIdle;renderIdle=function(){const r=_i.apply(this,arguments);lock();return r};
+const _q=renderSequence;renderSequence=function(){const r=_q.apply(this,arguments);lock();return r};
+const _s=window.renderSummary;window.renderSummary=function(){const r=_s.apply(this,arguments);lock();if(running()){const b=scene.querySelector('.stage-actions .sequence-btn');if(b)b.textContent=st.opened<st.n?`✦ Abrir sobre ${st.opened+1} de ${st.n}`:st.prod?'Ver el resumen':'Ver el resumen de la caja'}return r};
+const _f=showPackFirst;showPackFirst=function(){if(running()&&currentMode==='summary')return st.opened<st.n?nextPack():finish();return _f.apply(this,arguments)};
+setSelect.addEventListener('change',()=>{if(running()&&setSelect.value!==runSet().id)pause()});
+try{const it=JSON.parse(localStorage.getItem(RUN_KEY));localStorage.removeItem(RUN_KEY);if(it&&it.run&&it.run.left>0)PackInventory.put(it)}catch(e){}/* página cerrada a media caja: vuelve a la mesa */
+window.Nube&&Nube.excluir&&Nube.excluir(RUN_KEY)}
 const eurOf=c=>{const p=priceOf(c);return p.amount==null?0:p.currency==='USD'?Number(p.amount)*.92:Number(p.amount)};
 function renderSummary(){if(!st)return;givePromos();const s=st.set,cards=st.cards,val=cards.reduce((a,c)=>a+eurOf(c),0),cost=packPriceEUR(s)*st.opened,diff=val-cost;
 const tiers=new Map();cards.forEach(c=>{const l=TIERS[tierOf(c)].label,o=tiers.get(l)||{n:0,r:0};o.n++;o.r=Math.max(o.r,rarityRank(c));tiers.set(l,o)});
@@ -818,14 +850,14 @@ ov.innerHTML=`<div class="bx-panel">${X}<div class="bx-cap">✦ ${st.prod?'Produ
 <div class="bx-stats"><div class="bx-stat">Valor de las cartas<b>≈ ${eur(val)}</b></div><div class="bx-stat">${st.prod?'Coste de los sobres':'Coste de la caja'}<b>≈ ${eur(cost)}</b></div><div class="bx-stat">Balance<b class="${diff>=0?'pos':'neg'}">${diff>=0?'+':''}${eur(diff)}</b></div></div>
 <div class="bx-tiers">${[...tiers].sort((a,b)=>b[1].r-a[1].r).map(([l,o])=>`<span>${esc(l)} × ${o.n}</span>`).join('')}</div>
 ${promoBlock()}<h3 class="bx-sub">Tus mejores cartas</h3><div class="bx-row">${best.map((c,i)=>`<div class="bx-best">${cardHTML(c,i)}<div class="name">${esc(c.name)}</div><div class="summary-price">${formatPrice(priceOf(c).amount,priceOf(c).currency)}</div></div>`).join('')}</div>
-<p class="bx-note">Valores aproximados (Cardmarket/TCGplayer, USD×0,92). Todas las cartas ya están en tu colección.</p><div class="bx-actions"><button class="btn primary" data-a="again">Abrir otra caja</button><button class="btn ghost" data-a="close">Cerrar</button></div></div>`}
-ov.addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;if(a==='close')close();else if(a==='next')step(1);else if(a==='five')step(5);else if(a==='all')rest();else if(a==='sum'){if(!st?.working)renderSummary()}else if(a==='again'){const pr=st&&st.prod,s0=st&&st.set;close(true);pr?startProd(s0,pr):start()}
+<p class="bx-note">Valores aproximados (Cardmarket/TCGplayer, USD×0,92). Todas las cartas ya están en tu colección.</p><div class="bx-actions"><button class="btn primary" data-a="again">${st.prod?'Abrir otro igual':'Abrir otra caja'}</button><button class="btn ghost" data-a="close">Cerrar</button></div></div>`}
+ov.addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;if(a==='close')close();else if(a==='next')toStage();else if(a==='again'){const pr=st&&st.prod,s0=st&&st.set;close(true);pr?startProd(s0,pr):start(s0)}
 else if(a==='prods'){const s0=st&&st.set;close(true);if(s0)showProducts(s0)}
 else if(a==='pd-open'||a==='pd-mesa'){const el=e.target.closest('[data-a]'),pr=ov._pl&&ov._pl[+el.dataset.i],s0=ov._ps;if(!pr||!s0)return;if(a==='pd-open'){close(true);startProd(s0,pr)}else{window.PackInventory&&PackInventory.add('prod',s0.id,1,{prod:pr});el.textContent='✓ En la mesa'}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)close()});
 btn.addEventListener('click',()=>start());
 pbtn.addEventListener('click',()=>{const s=currentSet();if(s)showProducts(s)});
-window.__bx={start,boxFor,noBox,prodsFor,startProd,showProducts};
+window.__bx={start,boxFor,noBox,prodsFor,startProd,showProducts,pause,hook,runs:s=>running()&&!!s&&runSet().id===s.id,get running(){return running()}};
 refresh();
 })();
 
@@ -858,7 +890,7 @@ function paintPick(){const body=ov.querySelector('#ivBody');if(!sets.length){bod
 body.innerHTML=`<p class="bx-note">Elige cuántas cajas y sobres quieres de cada expansión. Luego los pones en la mesa y abres el que quieras, en el orden que quieras.</p><input id="ivQ" class="field" type="search" placeholder="Buscar expansión…" value="${esc(q)}" autocomplete="off"><div id="ivList" class="iv-list">${listHTML()}</div><div id="ivFootBox">${footHTML()}</div>`;lazyArt();
 body.querySelector('#ivQ').addEventListener('input',e=>{q=e.target.value;body.querySelector('#ivList').innerHTML=listHTML();lazyArt()})}
 function refreshCounts(sid){const row=ov.querySelector(`.iv-row[data-s="${CSS.escape(sid)}"]`);if(row){const p=row.querySelector('[data-n=p]'),b=row.querySelector('[data-n=b]');if(p)p.textContent=sel.packs[sid]||0;if(b)b.textContent=sel.boxes[sid]||0}const f=ov.querySelector('#ivFootBox');if(f)f.innerHTML=footHTML()}
-function tokenHTML(it,i){const s=byId(it.setId);return `<button class="iv-tok ${it.kind}" data-a="go" data-u="${esc(it.uid)}" style="--i:${Math.min(i,20)}"><span class="iv-tart" data-tart="${esc(it.uid)}"></span><b>${it.kind==='box'?'📦 Caja':it.kind==='prod'?'🎁 Producto':'Sobre'}</b><small>${esc(s?s.name:it.setId)}${it.prod?' · '+esc(s&&it.prod.name.toLowerCase().startsWith(s.name.toLowerCase())?it.prod.name.slice(s.name.length).trim():it.prod.name):''}</small></button>`}
+function tokenHTML(it,i){const s=byId(it.setId);return `<button class="iv-tok ${it.kind}" data-a="go" data-u="${esc(it.uid)}" style="--i:${Math.min(i,20)}"><span class="iv-tart" data-tart="${esc(it.uid)}"></span><b>${it.kind==='box'?'📦 Caja':it.kind==='prod'?'🎁 Producto':'Sobre'}</b><small>${esc(s?s.name:it.setId)}${it.prod?' · '+esc(s&&it.prod.name.toLowerCase().startsWith(s.name.toLowerCase())?it.prod.name.slice(s.name.length).trim():it.prod.name):''}${it.run?` · quedan ${it.run.left}`:''}</small></button>`}
 function paintMesa(){const body=ov.querySelector('#ivBody');if(!mesa.length){body.innerHTML='<div class="iv-table empty"><p class="bx-note">La mesa está vacía. Elige cajas y sobres para ponerlos aquí.</p></div><div class="bx-actions"><button class="btn primary" data-a="tab-pick">Elegir cajas y sobres</button></div>';return}
 const order=[...mesa].sort((a,b)=>(a.kind==='box'?0:1)-(b.kind==='box'?0:1));
 body.innerHTML=`<p class="bx-note">Toca lo que quieras abrir. Al terminar una caja o un sobre vuelves aquí.</p><div class="iv-table">${order.map(tokenHTML).join('')}</div><div class="bx-actions"><button class="btn primary" data-a="random">🎲 Abre uno al azar</button><button class="btn ghost" data-a="tab-pick">Añadir más</button><button class="btn ghost" data-a="empty">Vaciar la mesa</button></div>`;
@@ -866,8 +898,9 @@ for(const it of order){const s=byId(it.setId),el=body.querySelector(`[data-tart=
 async function add(kind,sid,d){const s=byId(sid);if(!s)return;const o=kind==='b'?sel.boxes:sel.packs;if(d>0&&kind==='b'){const bx=await __bx.boxFor(s);if(!bx){const row=ov.querySelector(`.iv-row[data-s="${CSS.escape(sid)}"] .iv-ctl:last-child`);if(row)row.innerHTML='<em>sin caja</em>';return}}const n=Math.max(0,Math.min(99,(o[sid]||0)+d));if(n)o[sid]=n;else delete o[sid];refreshCounts(sid)}
 function put(){let n=0;for(const [sid,c] of Object.entries(sel.boxes))for(let i=0;i<c;i++,n++)mesa.push({uid:uid(),kind:'box',setId:sid});for(const [sid,c] of Object.entries(sel.packs))for(let i=0;i<c;i++,n++)mesa.push({uid:uid(),kind:'pack',setId:sid});sel.packs={};sel.boxes={};save();if(n){hide();document.getElementById('stage')?.scrollIntoView({behavior:'smooth',block:'center'})}chipPaint()}
 function selectSet(id){searchSet.value='';applyFilter();setSelect.value=id;setSelect.dispatchEvent(new Event('change'))}
-function openItem(u){if(busy)return;const i=mesa.findIndex(x=>x.uid===u);if(i<0)return;const it=mesa[i],s=byId(it.setId);if(!s)return;mesa.splice(i,1);save();hide();
-if(it.kind==='prod'){__bx.startProd(s,it.prod)}else if(it.kind==='box'){__bx.start(s)}else{if(!/^#?(sobres|)$/.test(location.hash))location.hash='#sobres';window.scrollTo({top:0,behavior:'smooth'});selectSet(s.id);if(typeof currentMode!=='undefined'&&currentMode!=='idle')showPackFirst()}}
+window.selectSet=selectSet;/* la usa también el botón del sobre del día */
+function openItem(u){if(busy)return;__bx.pause();const i=mesa.findIndex(x=>x.uid===u);if(i<0)return;const it=mesa[i],s=byId(it.setId);if(!s)return;mesa.splice(i,1);save();hide();
+if(it.kind==='prod'){__bx.startProd(s,it.prod,it)}else if(it.kind==='box'){__bx.start(s,it)}else{if(!/^#?(sobres|)$/.test(location.hash))location.hash='#sobres';window.scrollTo({top:0,behavior:'smooth'});selectSet(s.id);if(typeof currentMode!=='undefined'&&currentMode!=='idle')showPackFirst()}}
 ov.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,sid=b.dataset.s;
 if(a==='close')hide();else if(a==='tab-pick'){tab='pick';paint()}else if(a==='tab-mesa'){tab='mesa';paint()}
 else if(a==='p+')add('p',sid,1);else if(a==='p-')add('p',sid,-1);else if(a==='b+')add('b',sid,1);else if(a==='b-')add('b',sid,-1)
@@ -879,7 +912,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)hide()})
 open0.addEventListener('click',()=>show('pick'));chip.addEventListener('click',()=>show('mesa'));
 window.addEventListener('bx:closed',()=>{chipPaint()});
 new MutationObserver(chipPaint).observe(document.body,{attributes:true,attributeFilter:['class']});
-window.PackInventory={get items(){return mesa.slice()},add(kind,setId,n=1,extra){for(let i=0;i<n;i++)mesa.push({uid:uid(),kind,setId,...(extra||{})});save();chipPaint()},open:openItem,show,art(kind,setId,prod){const s=byId(setId);return s?artFor(s,kind,prod):Promise.resolve(null)}};
+window.PackInventory={get items(){return mesa.slice()},add(kind,setId,n=1,extra){for(let i=0;i<n;i++)mesa.push({uid:uid(),kind,setId,...(extra||{})});save();chipPaint()},put(it){mesa.push(it);save();chipPaint()},open:openItem,show,art(kind,setId,prod){const s=byId(setId);return s?artFor(s,kind,prod):Promise.resolve(null)}};
 chipPaint();
 })();
 
@@ -918,7 +951,6 @@ body.bx-open{overflow:hidden}
 .bx-card.hit{filter:drop-shadow(0 0 9px rgba(245,198,75,.8))}
 .bx-card .new{position:absolute;top:-4px;left:-4px;background:#ff7a59;color:#fff;font-size:.55rem;font-weight:800;padding:2px 5px;border-radius:6px}
 .bx-best{width:clamp(70px,18vw,118px);font-size:.72rem}.bx-best .bx-card{width:100%}
-.bx-pack{height:150px;animation:bxShake .5s ease-in-out both}
 .bx-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
 .bx-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px auto;max-width:640px}
 .bx-stat{background:rgba(255,255,255,.07);border-radius:12px;padding:10px;font-size:.8rem}.bx-stat b{display:block;font-size:1.25rem;margin-top:2px}
@@ -926,8 +958,7 @@ body.bx-open{overflow:hidden}
 .bx-tiers{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.bx-tiers span{background:rgba(255,255,255,.08);padding:3px 9px;border-radius:99px;font-size:.8rem}
 @keyframes bxIn{from{opacity:0;transform:translateY(24px) scale(.94)}}
 @keyframes bxDeal{from{opacity:0;transform:translateY(30px) scale(.8)}}
-@keyframes bxShake{0%,100%{transform:rotate(0)}20%{transform:rotate(-6deg)}40%{transform:rotate(6deg)}60%{transform:rotate(-4deg)}80%{transform:scale(1.12)}}
-@media(prefers-reduced-motion:reduce){.bx-box,.bx-card,.bx-pack{animation:none}}
+@media(prefers-reduced-motion:reduce){.bx-box,.bx-card{animation:none}}
 .pd-panel{text-align:left}.pd-panel .bx-cap,.pd-panel>.bx-note{text-align:center}
 .pd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 14px}
 .pd-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 8px}
@@ -935,6 +966,16 @@ body.bx-open{overflow:hidden}
 .pd-card b{font-size:.82rem;line-height:1.2}.pd-card small{opacity:.7;font-size:.72rem}
 .pd-btns{display:flex;gap:6px;margin-top:auto;padding-top:6px;flex-wrap:wrap;justify-content:center}.pd-btns .btn{padding:6px 10px;font-size:.78rem}
 .iv-pbtn{display:block;margin-top:3px;background:none;border:0;color:#f5c64b;font-size:.72rem;cursor:pointer;padding:0;text-align:left}
+/* Caja en curso: la mesa a pantalla limpia, sin selector ni «Revelar todo» */
+#bxRun{position:absolute;z-index:4;top:12px;left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 28px));display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:16px;background:#050d18e0;border:1px solid #ffffff22;color:#fff;text-align:left}
+#bxRun[hidden]{display:none}
+.bxr-t{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:baseline;font-size:13px}
+.bxr-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bxr-t span{font-weight:900;color:#f5c64b;white-space:nowrap}
+.bxr-t i{grid-column:1/-1;height:5px;border-radius:9px;background:linear-gradient(90deg,#f5c64b,#ff7a59) 0/var(--p) 100% no-repeat,#ffffff24}
+#bxRun button{flex:none;min-height:40px;padding:0 12px;border-radius:12px;border:1px solid #ffffff2b;background:#ffffff14;color:#fff;font:inherit;font-size:13px;font-weight:900;cursor:pointer}
+body.bx-run .chooser,body.bx-run .intro,body.bx-run .tb-tools,body.bx-run .stage-actions [onclick^="renderSummary"]{display:none!important}
+body.bx-run .room{grid-template-columns:minmax(0,1fr)}
+body.bx-run #tbTop{top:70px}
 /* CAJAS FIN */
 
 /* INVENTARIO INICIO */
@@ -1883,16 +1924,16 @@ const _ac=achCheck;achCheck=function(kind){const r=_ac.apply(this,arguments);try
 // ---- bloqueo
 function lockInfo(s){const g=gid(s),m=CH.find(x=>x[6].unlock===g);return m?{id:m[0],title:m[2],desc:m[3]}:{id:'',title:'una misión',desc:''}}
 function deny(s){if(!s)return;const i=lockInfo(s);try{favToast('🔒 '+s.name+' está bloqueada. Misión: «'+i.title+'» ('+i.desc+')')}catch(e){}}
-const locked=s=>!!s&&!isOpen(s);
+const locked=s=>!!s&&!isOpen(s)&&!(window.__bx&&__bx.runs(s));/* los sobres de un producto ya abierto siempre se pueden abrir */
 const _op=openPack;openPack=function(){const s=currentSet();if(locked(s)){deny(s);return Promise.resolve()}return _op.apply(this,arguments)};
 if(window.__bx&&__bx.start){const _bs=__bx.start;__bx.start=function(s){const t=s||currentSet();if(locked(t)){deny(t);return Promise.resolve()}return _bs.apply(this,arguments)}}
-if(window.PackInventory){const P=PackInventory,_add=P.add,_open=P.open;P.add=function(kind,sid,n){if(locked(byId(sid))){deny(byId(sid));return}return _add.call(P,kind,sid,n)};
- P.open=function(u){const it=P.items.find(x=>x.uid===u);if(it&&locked(byId(it.setId))){deny(byId(it.setId));return false}return _open.apply(P,arguments)}}
+if(window.PackInventory){const P=PackInventory,_add=P.add,_open=P.open;P.add=function(kind,sid){if(locked(byId(sid))){deny(byId(sid));return}return _add.apply(P,arguments)};
+ P.open=function(u){const it=P.items.find(x=>x.uid===u);if(it&&!it.run&&locked(byId(it.setId))){deny(byId(it.setId));return false}return _open.apply(P,arguments)}}
 document.addEventListener('click',e=>{const s=currentSet();if(!locked(s))return;const bx=document.querySelector('#boxBtn');if([openBtn,againBtn,bx].some(b=>b&&b.contains(e.target))){e.stopImmediatePropagation();e.preventDefault();deny(s)}},true);
 ['pointerdown','mousedown','touchstart','click','keydown'].forEach(ev=>document.addEventListener(ev,e=>{if(!e.target.closest||!e.target.closest('#booster'))return;const s=currentSet();if(!locked(s))return;if(ev==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.stopImmediatePropagation();if(ev==='click'||ev==='keydown'||ev==='pointerdown')deny(s)},true));
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#invOv [data-a]');if(!b)return;const a=b.dataset.a,P=window.PackInventory;
  if((a==='p+'||a==='b+')&&locked(byId(b.dataset.s))){e.stopImmediatePropagation();deny(byId(b.dataset.s));return}
- if(a==='go'){const it=P&&P.items.find(x=>x.uid===b.dataset.u);if(it&&locked(byId(it.setId))){e.stopImmediatePropagation();deny(byId(it.setId))}return}
+ if(a==='go'){const it=P&&P.items.find(x=>x.uid===b.dataset.u);if(it&&!it.run&&locked(byId(it.setId))){e.stopImmediatePropagation();deny(byId(it.setId))}return}
  if(a==='random'){e.stopImmediatePropagation();const ok=P.items.filter(x=>!locked(byId(x.setId)));if(!ok.length){try{favToast('🔒 Todo lo que hay en la mesa está bloqueado')}catch(e){}return}P.open(ok[Math.floor(Math.random()*ok.length)].uid);return}
  if(a==='rand'){e.stopImmediatePropagation();const o=openSets();if(!o.length)return;const s=o[Math.floor(Math.random()*o.length)],qi=document.querySelector('#ivQ');if(qi){qi.value=s.name;qi.dispatchEvent(new Event('input'));const bt=document.querySelector(`#invOv [data-a="p+"][data-s="${CSS.escape(s.id)}"]`);if(bt)bt.click()}}},true);
 const _om=optionsMarkup;optionsMarkup=function(list){return _om.apply(this,arguments).replace(/<option value="([^"]*)">/g,(m,id)=>{const s=byId(id.replace(/&amp;/g,'&'));return s&&locked(s)?m+'🔒 ':m})};
@@ -1952,7 +1993,7 @@ window.Paquetes={list(){return jr(PK,[])},add(p){p=Object.assign({id:'pq'+Date.n
 })();
 /* HABITACION: stub (el cuarto 3D vive en habitacion.js y se carga al entrar) */
 (function(){const KEY='pokemonHabitacionV1',SEALED={box:1,etb:1,tin:1,blister:1};
-function hook(){const I=window.PackInventory;if(!I||I._hab)return;I._hab=1;const o=I.open;if(typeof o!=='function')return;I.open=function(u){let it=null,n=0;try{it=I.items.find(x=>x.uid===u);n=I.items.length}catch(e){}const r=o.apply(this,arguments);try{if(it&&SEALED[it.kind]&&I.items.length<n){const a=JSON.parse(localStorage.getItem(KEY)||'[]');a.push({kind:it.kind,setId:it.setId,prod:it.prod||null,t:Date.now()});localStorage.setItem(KEY,JSON.stringify(a.slice(-200)))}}catch(e){}return r}}
+function hook(){const I=window.PackInventory;if(!I||I._hab)return;I._hab=1;const o=I.open;if(typeof o!=='function')return;I.open=function(u){let it=null,n=0;try{it=I.items.find(x=>x.uid===u);n=I.items.length}catch(e){}const r=o.apply(this,arguments);try{if(it&&!it.run&&!it.back&&SEALED[it.kind]&&I.items.length<n){const a=JSON.parse(localStorage.getItem(KEY)||'[]');a.push({kind:it.kind,setId:it.setId,prod:it.prod||null,t:Date.now()});localStorage.setItem(KEY,JSON.stringify(a.slice(-200)))}}catch(e){}return r}}
 addEventListener('load',()=>{hook();setTimeout(hook,1500)});
 let ld=null;function openHab(){if(window.Habitacion)return window.Habitacion.open();if(!ld)ld=new Promise((ok,ko)=>{const s=document.createElement('script');s.src='habitacion.js';s.onload=ok;s.onerror=()=>{ld=null;ko()};document.head.appendChild(s)});ld.then(()=>window.Habitacion&&window.Habitacion.open(),()=>{})}
 window.openHabitacion=openHab;
@@ -2080,6 +2121,9 @@ window.Nube={registrar(k,o){EXTRA.add(k);if(o)OPC[k]=o},excluir(k){EXCL.add(k)},
 arrancar();
 })();
 /* NUBE FIN */</script>
+<script id="caja-hook">/* CAJAS: engancha la caja en curso a la apertura; debe ir después de los módulos que envuelven renderSummary, showPackFirst, etc. */
+__bx.hook();
+</script>
 <script id="fix-botones">/* Botones de la pantalla de sobres: si queda un número impar visible, el último ocupa toda la fila */
 (function(){const q=['.map-open','#boxBtn','#invBtn','#prodBtn'];let t=0;function fix(){const bs=q.map(x=>document.querySelector(x)).filter(e=>e&&!e.hidden);bs.forEach(e=>{if(e.style.gridColumn)e.style.gridColumn=''});if(bs.length%2)bs[bs.length-1].style.gridColumn='1/-1'}
 function sch(){clearTimeout(t);t=setTimeout(fix,60)}const ch=document.querySelector('.chooser');if(!ch)return;new MutationObserver(sch).observe(ch,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});sch()})();
