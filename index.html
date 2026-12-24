@@ -991,13 +991,8 @@ body[data-view=deseadas] main.shell,body[data-view=deseadas] .collection-panel,b
 @media(prefers-reduced-motion:reduce){.wish-fx i{display:none}}
 @media(max-width:700px){.views{grid-template-columns:repeat(5,1fr)}#navWish:before{content:none}#navWish .fv-txt{font-size:9px;letter-spacing:0}.wish-panel{padding:8px 12px 0}.wp-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}}
 /* ===== DESEADAS FIN ===== */
-</style><style>/* MESA INICIO */
-.playfield{background:radial-gradient(ellipse at 50% 42%,#2a6797 0,#18405f 40%,#0c1f33 82%);box-shadow:var(--shadow),inset 0 0 0 9px #6d4626,inset 0 0 0 11px #2f1b0c,inset 0 0 130px #000c}
-.playfield:before{inset:22px;border-color:#f5c64b33}
-.playfield[data-tp]:after{opacity:.08}
-.playfield[data-tp=foto]{box-shadow:var(--shadow),inset 0 0 150px #000b}
-.playfield[data-tp=foto]:before,.playfield[data-tp=foto]:after{display:none}
-.playfield .scene{padding-top:84px;padding-bottom:160px}
+</style><script src="tienda.js"></script><style>/* MESA INICIO */
+.playfield .scene{padding-top:84px;padding-bottom:176px}
 #tbTop{position:absolute;z-index:3;top:12px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;padding:0 8px}
 .tb-tools{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;pointer-events:auto}
 .tb-pick{display:inline-flex;align-items:center;gap:5px;padding:4px 8px 4px 12px;border-radius:99px;background:#050d18c8;border:1px solid #ffffff22}
@@ -1011,12 +1006,6 @@ body[data-view=deseadas] main.shell,body[data-view=deseadas] .collection-panel,b
 .tb-menu button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:10px;border:2px solid transparent;background:#ffffff0d;color:#fff;font:inherit;font-size:11px;font-weight:800;cursor:pointer}
 .tb-menu button.on{border-color:#f5c64b}
 .tb-menu i{display:block;width:44px;height:30px;border-radius:7px;border:1px solid #ffffff44}
-.tb-packs{display:flex;justify-content:center;align-items:flex-end;height:60px;padding-left:12px;pointer-events:auto;max-width:100%;overflow:visible}
-.tb-packs button{all:unset;cursor:pointer;display:block;width:36px;height:52px;margin-left:-12px;border-radius:5px;transform:translateY(var(--y)) rotate(var(--r));background:linear-gradient(160deg,#f5c64b,#ff7a59 55%,#7b3fd1);color:#fff8;font:900 16px/52px var(--body);text-align:center;box-shadow:0 5px 8px #000a;overflow:hidden;animation:tbIn .4s cubic-bezier(.2,.9,.3,1) both;transition:transform .15s}
-.tb-packs button:hover,.tb-packs button:focus-visible{transform:translateY(-8px) rotate(0deg) scale(1.12);z-index:2;outline:2px solid #f5c64b}
-.tb-packs button.box{width:56px;height:46px;line-height:46px;border-radius:7px;background:linear-gradient(160deg,#5b8def,#2b3f8f)}
-.tb-packs img{width:100%;height:100%;object-fit:cover;display:block}
-.tb-packs b{align-self:center;margin-left:8px;font-size:12px;color:#fff;text-shadow:0 1px 3px #000}
 #tbPile,#tbFavs{position:absolute;z-index:2;bottom:16px;width:clamp(62px,8.5vw,100px);aspect-ratio:5/7;color:#fff;text-decoration:none}
 #tbPile{left:clamp(10px,3vw,40px);cursor:pointer}#tbFavs{right:clamp(10px,3vw,40px)}
 .tb-slot{position:absolute;inset:0;border:2px dashed #ffffff3d;border-radius:8px;display:grid;place-items:center;font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#ffffff88;text-align:center;padding:4px}
@@ -1048,8 +1037,8 @@ body[data-view=deseadas] main.shell,body[data-view=deseadas] .collection-panel,b
 .tb-fly{position:fixed;z-index:9500;width:56px;aspect-ratio:5/7;border-radius:5px;pointer-events:none;object-fit:contain;box-shadow:0 4px 10px #000a}
 @keyframes tbIn{from{opacity:0;transform:translateY(-20px) scale(.7)}}
 @keyframes tbDrop{from{opacity:0;transform:translate(calc(var(--dx) + 10px),calc(var(--dy) - 70px)) rotate(calc(var(--rot) + 18deg)) scale(1.25)}}
-@media(max-width:700px){.playfield .scene{padding-top:96px;padding-bottom:128px}.tb-pick span{display:none}.tb-packs{height:50px}.tb-packs button{width:30px;height:44px;line-height:44px;margin-left:-10px}#tbPile,#tbFavs{bottom:14px;width:60px}.tb-wr{width:32px;height:46px}.tb-wr:nth-child(n+5){display:none}}
-@media(prefers-reduced-motion:reduce){.tb-card.drop,.tb-packs button,.tb-wr,.tb-modal{animation:none}}
+@media(max-width:700px){.playfield .scene{padding-top:96px;padding-bottom:158px}.tb-pick span{display:none}#tbPile,#tbFavs{width:60px}.tb-wr{width:32px;height:46px}.tb-wr:nth-child(n+5){display:none}}
+@media(prefers-reduced-motion:reduce){.tb-card.drop,.tb-wr,.tb-modal{animation:none}}
 /* MESA FIN */
 </style><script>/* MESA INICIO */
 (function(){
@@ -1059,6 +1048,7 @@ const TP_KEY='pokemonTapeteV1';
 /* ---- Tapetes (patrones SVG propios, sin personajes ni objetos de la serie) ---- */
 const svgT=(w,h,b)=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${b}</svg>`)}")`;
 const TP=[
+{id:'foto',n:'Azul real',e:'🔷',base:'radial-gradient(ellipse at 50% 45%,#2c4fa8,#1a2f70 70%,#12204f)',tile:svgT(64,64,`<path d='M32 12L52 32L32 52L12 32Z' fill='none' stroke='#a9c3ff40' stroke-width='2'/><circle cx='32' cy='32' r='2.5' fill='#ffdf9a70'/>`),size:'64px'},
 {id:'noche',n:'Noche',e:'🌙',base:'radial-gradient(ellipse at 50% 42%,#2a6797 0,#18405f 40%,#0c1f33 82%)'},
 {id:'rombos',n:'Clásico',e:'♦️',base:'radial-gradient(ellipse at 50% 40%,#a8283a,#6a1426 66%,#30090f)',tile:svgT(60,60,`<path d='M30 4L56 30L30 56L4 30Z' fill='none' stroke='#ffd27a38' stroke-width='2'/><path d='M30 17L43 30L30 43L17 30Z' fill='#ffd27a1c'/><circle cx='30' cy='30' r='2' fill='#ffd27a55'/>`),size:'60px'},
 {id:'fuego',n:'Fuego',e:'🔥',base:'radial-gradient(ellipse at 50% 100%,#ff8a2a,#a8300d 55%,#33100a)',tile:svgT(90,90,`<path d='M22 78C6 58 26 50 20 26C40 42 50 60 38 78ZM64 84C54 70 68 64 64 46C78 58 84 72 76 84Z' fill='#ffd27a2e'/>`),size:'90px'},
@@ -1071,13 +1061,11 @@ const TP=[
 {id:'fantasma',n:'Fantasma',e:'👻',lock:1,base:'radial-gradient(ellipse at 50% 40%,#6a4a8c,#35214f 62%,#120a1f)',tile:svgT(100,100,`<circle cx='28' cy='30' r='9' fill='#e9d5ff22'/><circle cx='72' cy='70' r='14' fill='#e9d5ff18'/><circle cx='80' cy='22' r='4' fill='#e9d5ff44'/>`),size:'100px'}
 ];
 const tpWon=()=>{try{return JSON.parse(localStorage.getItem('pokemonTapetesGanadosV1')||'[]')}catch(e){return []}},tpOk=t=>!t.lock||tpWon().includes(t.id);
-const css=TP.filter(t=>t.tile).map(t=>`.playfield[data-tp=${t.id}]{background:${t.tile} 0 0/${t.size},${t.base}}`).join('')+`.playfield[data-tp=noche]{background:${TP[0].base}}.playfield[data-tp=foto]{background:#0c1f33 url(img/mesa.webp) center/cover no-repeat}`;
+const css=TP.filter(t=>t.tile).map(t=>`#stage[data-tp=${t.id}] .shop-mat{background:${t.tile} 0 0/${t.size},${t.base}}`).join('')+TP.filter(t=>!t.tile).map(t=>`#stage[data-tp=${t.id}] .shop-mat{background:${t.base}}`).join('');
 const stl=document.createElement('style');stl.textContent=css;document.head.append(stl);
-let hasFoto=false;
 function setTp(id){try{localStorage.setItem(TP_KEY,id)}catch(e){}st.dataset.tp=id;renderTop()}
 let saved=(()=>{try{return localStorage.getItem(TP_KEY)}catch(e){return null}})();if(saved==='ball'){saved='rombos';try{localStorage.setItem(TP_KEY,saved)}catch(e){}}
-st.dataset.tp=saved&&saved!=='foto'&&TP.some(t=>t.id===saved&&tpOk(t))?saved:'noche';
-const probe=new Image();probe.onload=()=>{hasFoto=true;TP.unshift({id:'foto',n:'Mesa de madera',e:'🪵',base:'#3b2a1a'});if(!saved||saved==='foto')st.dataset.tp='foto';renderTop()};probe.src='img/mesa.webp';
+st.dataset.tp=saved&&TP.some(t=>t.id===saved&&tpOk(t))?saved:'foto';
 /* ---- Estado de la mesa ---- */
 const pileCards=[],favCards=[],wraps=[];let lastPack=null,pushed=0,wrapPack=null,sid=0,menuOpen=false,sessionPacks=0,countedPack=null;
 const inv=()=>window.PackInventory,artSrc=new Map();/* lo que espera en la mesa viene de PackInventory (items {uid,kind,setId}) */
@@ -1092,15 +1080,17 @@ const toast=m=>{try{favToast(m)}catch(e){}};
 function cardEl(src,i,drop){const d=document.createElement('div');d.className='tb-card'+(drop?' drop':'');d.style.cssText=`--rot:${((i*37)%15)-7}deg;--dx:${((i*53)%11)-5}px;--dy:${((i*29)%7)-3}px`;if(src){const im=document.createElement('img');im.alt='';im.loading='lazy';im.src=src;im.onerror=()=>im.remove();d.append(im)}return d}
 /* ---- Barra superior: poner sobres en la mesa, tapete, recoger + objetos en espera ---- */
 const waiting=()=>{const a=(inv()?.items)||[];return [...a].sort((x,y)=>(x.kind==='box'?0:1)-(y.kind==='box'?0:1))};
-function renderTop(){const ok=typeof currentMode!=='undefined'&&(currentMode==='idle'||currentMode==='summary');const cur=st.dataset.tp;const all=waiting(),shown=all.slice(0,12);
-top.innerHTML=`<div class="tb-tools"><div class="tb-pick" role="group" aria-label="Poner sobres en la mesa"><span>Sobres a la mesa</span>${[1,3,5,10].map(n=>`<button type="button" data-n="${n}" title="Poner ${n} sobre${n>1?'s':''} de esta expansión en la mesa">+${n}</button>`).join('')}</div><button class="tb-btn" type="button" data-a="inv">🎁 Cajas y sobres</button><span style="position:relative"><button class="tb-btn" type="button" data-a="tp" aria-haspopup="true" aria-expanded="${menuOpen}">🎨 Tapete</button>${menuOpen?`<div class="tb-menu" role="menu">${TP.filter(tpOk).map(t=>`<button type="button" role="menuitem" data-tp="${t.id}" class="${cur===t.id?'on':''}"><i style="background:${t.tile?`${t.tile} 0 0/40px,`:''}${t.base}"></i>${t.e} ${esc(t.n)}</button>`).join('')}</div>`:''}</span><button class="tb-btn" type="button" data-a="clear"${pileCards.length||wraps.length?'':' disabled'}>🧹 Recoger la mesa</button></div><div class="tb-packs">${shown.map(it=>{const a=artSrc.get(it.kind+':'+it.setId);return `<button type="button" data-u="${esc(it.uid)}" data-k="${it.kind}" data-s="${esc(it.setId)}" class="${it.kind==='box'?'box':''}" title="Abrir ${it.kind==='box'?'caja':'sobre'}: ${esc(setName(it.setId))}" aria-label="Abrir ${it.kind==='box'?'caja':'sobre'} de ${esc(setName(it.setId))}">${a?`<img src="${esc(a)}" alt="">`:(it.kind==='box'?'▣':'✦')}</button>`}).join('')}${all.length>12?`<b>+${all.length-12}</b>`:''}</div>`;
-shown.forEach(it=>{const k=it.kind+':'+it.setId+(it.prod?':'+it.prod.id:'');if(artSrc.has(k)||!inv()?.art)return;artSrc.set(k,'');Promise.resolve(inv().art(it.kind,it.setId,it.prod)).then(a=>{if(a&&a.src){artSrc.set(k,a.src);renderTop()}else artSrc.delete(k)}).catch(()=>artSrc.delete(k))})}
+function renderTop(){const ok=typeof currentMode!=='undefined'&&(currentMode==='idle'||currentMode==='summary');const cur=st.dataset.tp;const all=waiting(),groups=new Map();
+all.forEach(it=>{const k=it.kind+':'+it.setId+(it.prod?':'+it.prod.id:''),g=groups.get(k);if(g){g.n++;return}const a=artSrc.get(k);groups.set(k,{uid:it.uid,kind:it.kind,name:it.prod?it.prod.name:setName(it.setId),src:a?a.src:'',raw:!!(a&&a.raw),n:1,it})});const shown=[...groups.values()].map(g=>g.it);
+top.innerHTML=`<div class="tb-tools"><div class="tb-pick" role="group" aria-label="Poner sobres en la mesa"><span>Sobres a la mesa</span>${[1,3,5,10].map(n=>`<button type="button" data-n="${n}" title="Poner ${n} sobre${n>1?'s':''} de esta expansión en la mesa">+${n}</button>`).join('')}</div><button class="tb-btn" type="button" data-a="inv">🎁 Cajas y sobres</button><span style="position:relative"><button class="tb-btn" type="button" data-a="tp" aria-haspopup="true" aria-expanded="${menuOpen}">🎨 Tapete</button>${menuOpen?`<div class="tb-menu" role="menu">${TP.filter(tpOk).map(t=>`<button type="button" role="menuitem" data-tp="${t.id}" class="${cur===t.id?'on':''}"><i style="background:${t.tile?`${t.tile} 0 0/40px,`:''}${t.base}"></i>${t.e} ${esc(t.n)}</button>`).join('')}</div>`:''}</span><button class="tb-btn" type="button" data-a="clear"${pileCards.length||wraps.length?'':' disabled'}>🧹 Recoger la mesa</button></div>`;
+shown.forEach(it=>{const k=it.kind+':'+it.setId+(it.prod?':'+it.prod.id:'');if(artSrc.has(k)||!inv()?.art)return;artSrc.set(k,null);Promise.resolve(inv().art(it.kind,it.setId,it.prod)).then(a=>{if(a&&a.src){artSrc.set(k,a);renderTop()}else artSrc.delete(k)}).catch(()=>artSrc.delete(k))});
+window.Tienda?.goods([...groups.values()])}
 const setName=id=>{try{return (sets.find(s=>s.id===id)||{}).name||id}catch(e){return id}};
 top.addEventListener('click',e=>{const t=e.target;
 const n=t.closest('button[data-n]');if(n){const sid=setSelect.value;if(!sid||!inv())return;inv().add('pack',sid,+n.dataset.n);return}
 const tp=t.closest('button[data-tp]');if(tp){menuOpen=false;return setTp(tp.dataset.tp)}
 const a=t.closest('button[data-a]');if(a){if(a.dataset.a==='tp'){menuOpen=!menuOpen;return renderTop()}if(a.dataset.a==='clear')return collect();if(a.dataset.a==='inv')return inv()?.show('pick')}
-const p=t.closest('button[data-u]');if(p)return openItem(p.dataset.u)});
+});
 document.addEventListener('click',e=>{if(menuOpen&&!e.composedPath().includes(top)){menuOpen=false;renderTop()}});
 window.addEventListener('inv:change',renderTop);
 /* ---- Abrir lo que toque de la mesa ---- */
@@ -1149,7 +1139,7 @@ if(typeof favRemove==='function'){const _fr=favRemove;favRemove=function(id){con
 if(typeof addPackToCollection==='function'){const _ap=addPackToCollection;addPackToCollection=function(pk,set){const r=_ap.apply(this,arguments);if(document.body.classList.contains('bx-open')&&pk&&pk.length){Mesa.addCards(pk,{set})}return r}}
 const Mesa=window.Mesa={/* API de la mesa para otros hilos */
 addCards(cards,o={}){pileCards.push(...cards);sessionPacks+=o.packs??1;renderPile(true);if(o.wrapper!==false){const sid=o.set&&o.set.id;if(o.wrapperSrc!==undefined)addWrap(o.wrapperSrc);else Promise.resolve(sid&&inv()?.art?.('pack',sid)).then(a=>addWrap(a&&a.src),()=>addWrap(''))}renderTop()},
-addWrap(src){addWrap(src)},refresh:renderTop,get cards(){return pileCards.slice()}};
+addWrap(src){addWrap(src)},refresh:renderTop,openItem,get cards(){return pileCards.slice()}};
 renderTop();renderPile(false);renderFavPile(false);
 })();
 /* MESA FIN */</script>
